@@ -61,3 +61,11 @@ python3 -I tools/compose.py release /Users/ali/Developer/engine/release-1.0.23 \
 - Licences differ by side. The iOS mpv is built `-Dgpl=true` and its FFmpeg `--enable-gpl --enable-version3`, so
   libavutil reports "GPL version 3 or later". The tvOS FFmpeg is `--enable-nonfree --enable-version3`, so it reports
   "nonfree and unredistributable".
+
+## Two things the iPhone app learned on this engine (vibe-tvos `docs/engine-ios.md`)
+
+- With `vo=avfoundation` the output does a `dispatch_sync` to the main queue while it opens and closes, so an app
+  must never make a blocking mpv call from the main thread. The deadlock was main → `mp_dispatch_lock`, core →
+  `vo_create`/`mp_rendezvous`, output → `update_avfoundation_geometry`/`dispatch_sync`.
+- With `vo=gpu-next`, `screenshot-raw` reads the frame back through libplacebo and MoltenVK 1.4.1, which trapped in
+  the iOS simulator's Metal driver. `screenshot-sw=yes` keeps a screenshot on the CPU.
