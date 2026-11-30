@@ -17,8 +17,10 @@ binary framework is put together from two published builds.
 
 ## The manifest
 
-`Package.swift` points each `binaryTarget` at `Frameworks/<name>.xcframework` (made by the script, not committed).
-The tvOS side links exactly what `5e48e07` linked, in the same order:
+`Package.swift` names each `binaryTarget` by the `url:` and `checksum:` of its zip in this fork's release
+`ios-engine-1.0.23`; `Package.local.swift` is the same manifest pointing at `Frameworks/<name>.xcframework` (made by
+the script, not committed), for trying a composition before it is published: copy it over `Package.swift` in a
+working copy, never commit it there. The tvOS side links exactly what `5e48e07` linked, in the same order:
 
 - `gmp`, `nettle`, `hogweed` and `gnutls` are linked on tvOS only (`.when(platforms: [.tvOS])`): the tvOS FFmpeg was
   built with GnuTLS, 1.0.23's with OpenSSL alone.
@@ -26,9 +28,9 @@ The tvOS side links exactly what `5e48e07` linked, in the same order:
   `_MPVKit`, `Security` for `_FFmpeg`) are linked on iOS only.
 - The platforms stay `.tvOS(.v13)` (as `5e48e07`) and `.iOS(.v14)` (as 1.0.23).
 
-`Package.release.swift` (uncommitted, written by `tools/compose.py release`) is the same manifest with `url:` and
-`checksum:` for the zips in `/Users/ali/Developer/engine/release-1.0.23/`. Publishing those zips as a release and
-committing that file as `Package.swift` is the owner's step.
+`tools/compose.py release` writes `Package.release.swift` (ignored) with `url:` and `checksum:` for the zips it
+makes; on 2026-11-30 those 28 zips were published as the release `ios-engine-1.0.23` and that file committed as
+`Package.swift`.
 
 ## Composing it again
 
