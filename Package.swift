@@ -1,18 +1,20 @@
 // swift-tools-version:5.8
 
+// The iPhone's engine beside the Apple TV's (IOS-ENGINE.md): every binary below is composed by tools/compose.py
+// (COMPOSED.md lists each slice's source). On iOS each framework holds the slices of edde746/MPVKit 1.0.23 (mpv
+// 0.41.0 with its avfoundation video output, FFmpeg n8.0.1); on tvOS the slices of this fork's 5e48e07 (mpv 0.40.0
+// with the avfoundation audio output, FFmpeg n8.0), byte for byte. The tvOS side links exactly what 5e48e07 linked,
+// in the same order: everything new is limited to iOS.
+
 import PackageDescription
 
 let package = Package(
     name: "MPVKit",
-    platforms: [.macOS(.v10_15), .iOS(.v13), .tvOS(.v13)],
+    platforms: [.iOS(.v14), .tvOS(.v13)],
     products: [
         .library(
             name: "MPVKit",
             targets: ["_MPVKit"]
-        ),
-        .library(
-            name: "MPVKit-GPL",
-            targets: ["_MPVKit-GPL"]
         ),
     ],
     targets: [
@@ -20,11 +22,17 @@ let package = Package(
             name: "_MPVKit",
             dependencies: [
                 "Libmpv", "_FFmpeg", "Libuchardet", "Libbluray",
-                .target(name: "Libluajit", condition: .when(platforms: [.macOS])),
             ],
             path: "Sources/_MPVKit",
             linkerSettings: [
                 .linkedFramework("AVFoundation"),
+                // What 1.0.23's Libmpv needs on iOS (its avfoundation video output and moltenvk context).
+                .linkedFramework("CoreImage", .when(platforms: [.iOS])),
+                .linkedFramework("CoreMedia", .when(platforms: [.iOS])),
+                .linkedFramework("CoreVideo", .when(platforms: [.iOS])),
+                .linkedFramework("Metal", .when(platforms: [.iOS])),
+                .linkedFramework("QuartzCore", .when(platforms: [.iOS])),
+                .linkedFramework("UIKit", .when(platforms: [.iOS])),
                 .linkedFramework("CoreAudio"),
             ]
         ),
@@ -34,7 +42,12 @@ let package = Package(
                 "Libavcodec", "Libavdevice", "Libavfilter", "Libavformat", "Libavutil", "Libswresample", "Libswscale",
                 "Libssl", "Libcrypto", "Libass", "Libfreetype", "Libfribidi", "Libharfbuzz",
                 "MoltenVK", "Libshaderc_combined", "lcms2", "Libplacebo", "Libdovi", "Libunibreak",
-                "gmp", "nettle", "hogweed", "gnutls", "Libdav1d", "Libuavs3d"
+                // The tvOS FFmpeg (0.40.0-everything) was built with GnuTLS; the iOS one (1.0.23) with OpenSSL only.
+                .target(name: "gmp", condition: .when(platforms: [.tvOS])),
+                .target(name: "nettle", condition: .when(platforms: [.tvOS])),
+                .target(name: "hogweed", condition: .when(platforms: [.tvOS])),
+                .target(name: "gnutls", condition: .when(platforms: [.tvOS])),
+                "Libdav1d", "Libuavs3d"
             ],
             path: "Sources/_FFmpeg",
             linkerSettings: [
@@ -43,6 +56,8 @@ let package = Package(
                 .linkedFramework("CoreFoundation"),
                 .linkedFramework("CoreMedia"),
                 .linkedFramework("Metal"),
+                // 1.0.23's FFmpeg on iOS.
+                .linkedFramework("Security", .when(platforms: [.iOS])),
                 .linkedFramework("VideoToolbox"),
                 .linkedLibrary("bz2"),
                 .linkedLibrary("iconv"),
@@ -52,258 +67,119 @@ let package = Package(
                 .linkedLibrary("z"),
                 .linkedLibrary("c++"),
             ]
-        ),
-        .target(
-            name: "_MPVKit-GPL",
-            dependencies: [
-                "Libmpv-GPL", "_FFmpeg-GPL", "Libuchardet", "Libbluray",
-                .target(name: "Libluajit", condition: .when(platforms: [.macOS])),
-            ],
-            path: "Sources/_MPVKit-GPL",
-            linkerSettings: [
-                .linkedFramework("AVFoundation"),
-                .linkedFramework("CoreAudio"),
-            ]
-        ),
-        .target(
-            name: "_FFmpeg-GPL",
-            dependencies: [
-                "Libavcodec-GPL", "Libavdevice-GPL", "Libavfilter-GPL", "Libavformat-GPL", "Libavutil-GPL", "Libswresample-GPL", "Libswscale-GPL",
-                "Libssl", "Libcrypto", "Libass", "Libfreetype", "Libfribidi", "Libharfbuzz",
-                "MoltenVK", "Libshaderc_combined", "lcms2", "Libplacebo", "Libdovi", "Libunibreak",
-                "Libsmbclient", "gmp", "nettle", "hogweed", "gnutls", "Libdav1d", "Libuavs3d"
-            ],
-            path: "Sources/_FFmpeg-GPL",
-            linkerSettings: [
-                .linkedFramework("AudioToolbox"),
-                .linkedFramework("CoreVideo"),
-                .linkedFramework("CoreFoundation"),
-                .linkedFramework("CoreMedia"),
-                .linkedFramework("Metal"),
-                .linkedFramework("VideoToolbox"),
-                .linkedLibrary("bz2"),
-                .linkedLibrary("iconv"),
-                .linkedLibrary("expat"),
-                .linkedLibrary("resolv"),
-                .linkedLibrary("xml2"),
-                .linkedLibrary("z"),
-                .linkedLibrary("c++"),
-            ]
-        ),
-
-        .binaryTarget(
-            name: "Libmpv-GPL",
-            url: "https://github.com/edde746/MPVKit/releases/download/0.40.0-everything/Libmpv-GPL.xcframework.zip",
-            checksum: "5386c71eee205a45b5bf8bb2d2431d130ee6903f9ed4f770b9a484ae9de4974f"
-        ),
-        .binaryTarget(
-            name: "Libavcodec-GPL",
-            url: "https://github.com/edde746/MPVKit/releases/download/0.40.0-everything/Libavcodec-GPL.xcframework.zip",
-            checksum: "7a5bc8167beed8abe225cb60383916038af27706d7757918bf2bacb51b84d7a8"
-        ),
-        .binaryTarget(
-            name: "Libavdevice-GPL",
-            url: "https://github.com/edde746/MPVKit/releases/download/0.40.0-everything/Libavdevice-GPL.xcframework.zip",
-            checksum: "e64daeb9af405c561f08af07ac1bafaf590076e52178ef62bfa9d032bd81157a"
-        ),
-        .binaryTarget(
-            name: "Libavformat-GPL",
-            url: "https://github.com/edde746/MPVKit/releases/download/0.40.0-everything/Libavformat-GPL.xcframework.zip",
-            checksum: "5fd2f2680de5c9673b4adaf4cde337e9871de4adc39086041525f88480d0c4b2"
-        ),
-        .binaryTarget(
-            name: "Libavfilter-GPL",
-            url: "https://github.com/edde746/MPVKit/releases/download/0.40.0-everything/Libavfilter-GPL.xcframework.zip",
-            checksum: "f7886d622f606638b8ee3296bfc888d43eb7607cf0546f5ff8368e72da14daf1"
-        ),
-        .binaryTarget(
-            name: "Libavutil-GPL",
-            url: "https://github.com/edde746/MPVKit/releases/download/0.40.0-everything/Libavutil-GPL.xcframework.zip",
-            checksum: "fb9a305332b01c23429878304aaf0daddcf49676162e0c925f3680779b06cd89"
-        ),
-        .binaryTarget(
-            name: "Libswresample-GPL",
-            url: "https://github.com/edde746/MPVKit/releases/download/0.40.0-everything/Libswresample-GPL.xcframework.zip",
-            checksum: "d8e7f7a6a208e7b2e318ccf336c99adb2b470ca5032bc1660f529f6d9b401058"
-        ),
-        .binaryTarget(
-            name: "Libswscale-GPL",
-            url: "https://github.com/edde746/MPVKit/releases/download/0.40.0-everything/Libswscale-GPL.xcframework.zip",
-            checksum: "545ea722ddc93aa614461e8a4aec9cc0e6103d8db2786fd51319428bb57e7d3d"
-        ),
-        //AUTO_GENERATE_TARGETS_BEGIN//
-
-        .binaryTarget(
-            name: "Libcrypto",
-            url: "https://github.com/mpvkit/openssl-build/releases/download/3.3.2-xcode/Libcrypto.xcframework.zip",
-            checksum: "2ee7fc0fa9c7c7fbdfcad0803d34ea3143456943681fdab6cf8cf094f4253053"
-        ),
-        .binaryTarget(
-            name: "Libssl",
-            url: "https://github.com/mpvkit/openssl-build/releases/download/3.3.2-xcode/Libssl.xcframework.zip",
-            checksum: "cc57f4dd19659ddeaff1ff440764d0b439a6a93c8c4617241ba1243aa9fe5ad7"
-        ),
-
-        .binaryTarget(
-            name: "gmp",
-            url: "https://github.com/mpvkit/gnutls-build/releases/download/3.8.8-xcode/gmp.xcframework.zip",
-            checksum: "019faab8625fedb38bb934fafb73a547c9cb29ccdeabfd3998256d1ea0760e2c"
-        ),
-
-        .binaryTarget(
-            name: "nettle",
-            url: "https://github.com/mpvkit/gnutls-build/releases/download/3.8.8-xcode/nettle.xcframework.zip",
-            checksum: "bd4dbeea46a9abc02797c2f503d79636ee09b8a5f8ed4d2bbe2cc00e29c066cb"
-        ),
-        .binaryTarget(
-            name: "hogweed",
-            url: "https://github.com/mpvkit/gnutls-build/releases/download/3.8.8-xcode/hogweed.xcframework.zip",
-            checksum: "48c300eadfbe61ab08b56a08fc5b979c84839c8bba665caf6515079949db0cbf"
-        ),
-
-        .binaryTarget(
-            name: "gnutls",
-            url: "https://github.com/mpvkit/gnutls-build/releases/download/3.8.8-xcode/gnutls.xcframework.zip",
-            checksum: "8be5568b3bcaa7378e470b6eb2b11f1af86b5d5637229d1d3eb725a2e0c4b9da"
-        ),
-
-        .binaryTarget(
-            name: "Libunibreak",
-            url: "https://github.com/mpvkit/libass-build/releases/download/0.17.4/Libunibreak.xcframework.zip",
-            checksum: "001087c0e927ae00f604422b539898b81eb77230ea7700597b70393cd51e946c"
-        ),
-
-        .binaryTarget(
-            name: "Libfreetype",
-            url: "https://github.com/mpvkit/libass-build/releases/download/0.17.4/Libfreetype.xcframework.zip",
-            checksum: "f2840aba1ce35e51c0595557eee82c908dac8e32108ecc0661301c06061e051c"
-        ),
-
-        .binaryTarget(
-            name: "Libfribidi",
-            url: "https://github.com/mpvkit/libass-build/releases/download/0.17.4/Libfribidi.xcframework.zip",
-            checksum: "4a55513792ef7a17893875f74cc84c56f3657e8768c07a7a96f563a11dc4b743"
-        ),
-
-        .binaryTarget(
-            name: "Libharfbuzz",
-            url: "https://github.com/mpvkit/libass-build/releases/download/0.17.4/Libharfbuzz.xcframework.zip",
-            checksum: "91558d8497d9d97bc11eeef8b744d104315893bfee8f17483d8002e14565f84b"
-        ),
-
-        .binaryTarget(
-            name: "Libass",
-            url: "https://github.com/mpvkit/libass-build/releases/download/0.17.4/Libass.xcframework.zip",
-            checksum: "1e41f5a69c74f6c6407aab84a65ccd0b34e73fa44465f488f99bf22bd61b070d"
-        ),
-
-        .binaryTarget(
-            name: "Libsmbclient",
-            url: "https://github.com/mpvkit/libsmbclient-build/releases/download/4.15.13-xcode/Libsmbclient.xcframework.zip",
-            checksum: "eca7ec0f3a226441c051773e2742670c85a2de522957b3580d3ccd65071281e5"
-        ),
-
-        .binaryTarget(
-            name: "Libbluray",
-            url: "https://github.com/mpvkit/libbluray-build/releases/download/1.3.4-xcode/Libbluray.xcframework.zip",
-            checksum: "24d313a3a8808b95bd9bda7338ff9ec2141748cc172920b7733a435b2f39a690"
-        ),
-
-        .binaryTarget(
-            name: "Libuavs3d",
-            url: "https://github.com/mpvkit/libuavs3d-build/releases/download/1.2.1-xcode/Libuavs3d.xcframework.zip",
-            checksum: "1e69250279be9334cd2f6849abdc884c8e4bb29212467b6f071fdc1ac2010b6b"
-        ),
-
-        .binaryTarget(
-            name: "Libdovi",
-            url: "https://github.com/mpvkit/libdovi-build/releases/download/3.3.1-xcode/Libdovi.xcframework.zip",
-            checksum: "20021f2644da6986ae4ee456d8f917774f7c1324532843ff795ac3034ee7c88e"
-        ),
-
-        .binaryTarget(
-            name: "MoltenVK",
-            url: "https://github.com/mpvkit/moltenvk-build/releases/download/1.4.0-xcode/MoltenVK.xcframework.zip",
-            checksum: "37cfd1af378058883f5c961966477cd6accf9923f0e48e0dfa2cf42a95b797fc"
-        ),
-
-        .binaryTarget(
-            name: "Libshaderc_combined",
-            url: "https://github.com/mpvkit/libshaderc-build/releases/download/2025.4.0-xcode/Libshaderc_combined.xcframework.zip",
-            checksum: "dad5fe829dde498f41680f37adebac993fd7c04751042be2d79895eea5b24fb5"
-        ),
-
-        .binaryTarget(
-            name: "lcms2",
-            url: "https://github.com/mpvkit/lcms2-build/releases/download/2.16.0-xcode/lcms2.xcframework.zip",
-            checksum: "9a08673dce386b0f75f6505ccb58df1f17421bffe035a6aebd4ab532fdc77274"
-        ),
-
-        .binaryTarget(
-            name: "Libplacebo",
-            url: "https://github.com/mpvkit/libplacebo-build/releases/download/7.351.0-xcode/Libplacebo.xcframework.zip",
-            checksum: "75ec29cf670b4319509065f6c3b6acd99a220be372ac849b428e8bcba377b3f5"
-        ),
-
-        .binaryTarget(
-            name: "Libdav1d",
-            url: "https://github.com/mpvkit/libdav1d-build/releases/download/1.5.2-xcode/Libdav1d.xcframework.zip",
-            checksum: "8a8b78e23e28ecc213232805f3c1936141fc9befe113e87234f4f897f430a532"
-        ),
-
-        .binaryTarget(
-            name: "Libavcodec",
-            url: "https://github.com/edde746/MPVKit/releases/download/0.40.0-everything/Libavcodec.xcframework.zip",
-            checksum: "0826ea00d0f103dfaf766c3f0ecf813503f24cd6f02d00529e51093a82418e9e"
-        ),
-        .binaryTarget(
-            name: "Libavdevice",
-            url: "https://github.com/edde746/MPVKit/releases/download/0.40.0-everything/Libavdevice.xcframework.zip",
-            checksum: "e2fa60ff5b03d3004e3907138abe03d42c6571f5de43ed6b4e71fd070f21e069"
-        ),
-        .binaryTarget(
-            name: "Libavformat",
-            url: "https://github.com/edde746/MPVKit/releases/download/0.40.0-everything/Libavformat.xcframework.zip",
-            checksum: "81989fbc28254c83ed0f6a1b3e15dc133e5375ccfe54af947a49eae6e668683d"
-        ),
-        .binaryTarget(
-            name: "Libavfilter",
-            url: "https://github.com/edde746/MPVKit/releases/download/0.40.0-everything/Libavfilter.xcframework.zip",
-            checksum: "1227a16ff7081bb561a4fd4ba9d0d12c5217ef9b30a903a6bf830b4314c4d4b0"
-        ),
-        .binaryTarget(
-            name: "Libavutil",
-            url: "https://github.com/edde746/MPVKit/releases/download/0.40.0-everything/Libavutil.xcframework.zip",
-            checksum: "134993b722e70bc577ae43252a4449e7a115847ecc768be8a202a84a68605a00"
-        ),
-        .binaryTarget(
-            name: "Libswresample",
-            url: "https://github.com/edde746/MPVKit/releases/download/0.40.0-everything/Libswresample.xcframework.zip",
-            checksum: "b0b54d55087e298411afc8a68e5bff2a8148c5183b302faa2d2be89617dd70c4"
-        ),
-        .binaryTarget(
-            name: "Libswscale",
-            url: "https://github.com/edde746/MPVKit/releases/download/0.40.0-everything/Libswscale.xcframework.zip",
-            checksum: "b016aa3c018f3d67f44ce2b6d40bbf0b7c7f3a262007c2497f770291793c6881"
-        ),
-
-        .binaryTarget(
-            name: "Libuchardet",
-            url: "https://github.com/mpvkit/libuchardet-build/releases/download/0.0.8-xcode/Libuchardet.xcframework.zip",
-            checksum: "503202caa0dafb6996b2443f53408a713b49f6c2d4a26d7856fd6143513a50d7"
-        ),
-
-        .binaryTarget(
-            name: "Libluajit",
-            url: "https://github.com/mpvkit/libluajit-build/releases/download/2.1.0-xcode/Libluajit.xcframework.zip",
-            checksum: "8e76f267ee100ff5f3bbde7641b2240566df722241cdf8e135be7ef3d29e237a"
         ),
 
         .binaryTarget(
             name: "Libmpv",
-            url: "https://github.com/MazeDev7/MPVKit/releases/download/0.40.0-tvos-avfoundation-2/Libmpv.xcframework.zip",
-            checksum: "e6bfdf29fc028728c9baa4a001388af5fc9f27e5df0b2cd43ca579e89d52dcaa"
+            path: "Frameworks/Libmpv.xcframework"
         ),
-        //AUTO_GENERATE_TARGETS_END//
+        .binaryTarget(
+            name: "Libavcodec",
+            path: "Frameworks/Libavcodec.xcframework"
+        ),
+        .binaryTarget(
+            name: "Libavdevice",
+            path: "Frameworks/Libavdevice.xcframework"
+        ),
+        .binaryTarget(
+            name: "Libavfilter",
+            path: "Frameworks/Libavfilter.xcframework"
+        ),
+        .binaryTarget(
+            name: "Libavformat",
+            path: "Frameworks/Libavformat.xcframework"
+        ),
+        .binaryTarget(
+            name: "Libavutil",
+            path: "Frameworks/Libavutil.xcframework"
+        ),
+        .binaryTarget(
+            name: "Libswresample",
+            path: "Frameworks/Libswresample.xcframework"
+        ),
+        .binaryTarget(
+            name: "Libswscale",
+            path: "Frameworks/Libswscale.xcframework"
+        ),
+        .binaryTarget(
+            name: "Libssl",
+            path: "Frameworks/Libssl.xcframework"
+        ),
+        .binaryTarget(
+            name: "Libcrypto",
+            path: "Frameworks/Libcrypto.xcframework"
+        ),
+        .binaryTarget(
+            name: "Libass",
+            path: "Frameworks/Libass.xcframework"
+        ),
+        .binaryTarget(
+            name: "Libfreetype",
+            path: "Frameworks/Libfreetype.xcframework"
+        ),
+        .binaryTarget(
+            name: "Libfribidi",
+            path: "Frameworks/Libfribidi.xcframework"
+        ),
+        .binaryTarget(
+            name: "Libharfbuzz",
+            path: "Frameworks/Libharfbuzz.xcframework"
+        ),
+        .binaryTarget(
+            name: "MoltenVK",
+            path: "Frameworks/MoltenVK.xcframework"
+        ),
+        .binaryTarget(
+            name: "Libshaderc_combined",
+            path: "Frameworks/Libshaderc_combined.xcframework"
+        ),
+        .binaryTarget(
+            name: "lcms2",
+            path: "Frameworks/lcms2.xcframework"
+        ),
+        .binaryTarget(
+            name: "Libplacebo",
+            path: "Frameworks/Libplacebo.xcframework"
+        ),
+        .binaryTarget(
+            name: "Libdovi",
+            path: "Frameworks/Libdovi.xcframework"
+        ),
+        .binaryTarget(
+            name: "Libunibreak",
+            path: "Frameworks/Libunibreak.xcframework"
+        ),
+        .binaryTarget(
+            name: "gmp",
+            path: "Frameworks/gmp.xcframework"
+        ),
+        .binaryTarget(
+            name: "nettle",
+            path: "Frameworks/nettle.xcframework"
+        ),
+        .binaryTarget(
+            name: "hogweed",
+            path: "Frameworks/hogweed.xcframework"
+        ),
+        .binaryTarget(
+            name: "gnutls",
+            path: "Frameworks/gnutls.xcframework"
+        ),
+        .binaryTarget(
+            name: "Libdav1d",
+            path: "Frameworks/Libdav1d.xcframework"
+        ),
+        .binaryTarget(
+            name: "Libuavs3d",
+            path: "Frameworks/Libuavs3d.xcframework"
+        ),
+        .binaryTarget(
+            name: "Libuchardet",
+            path: "Frameworks/Libuchardet.xcframework"
+        ),
+        .binaryTarget(
+            name: "Libbluray",
+            path: "Frameworks/Libbluray.xcframework"
+        ),
     ]
 )

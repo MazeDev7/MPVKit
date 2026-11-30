@@ -121,3 +121,6 @@ dist/
 Package.resolved
 buildServer.json
 .vscode
+# The composed frameworks (tools/compose.py), published as release assets, never committed
+Frameworks/
+Package.release.swift
